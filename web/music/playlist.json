@@ -1,0 +1,4 @@
+{
+  "note": "將 MP3 放進 web/music/ 資料夾並於下方 tracks 陣列登記後，部署到 IIS 即可自動載入伺服器歌單。",
+  "tracks": []
+}

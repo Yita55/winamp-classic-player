@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Winamp Classic Web Player</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="desktop-stage" id="drop-zone">
+    <!-- 頂部低調快捷列：方便本機測試與切換縮放 -->
+    <header class="stage-toolbar" aria-label="快捷工具列">
+      <div class="toolbar-brand">
+        <span class="brand-bolt" aria-hidden="true">⚡</span>
+        <span>Winamp Classic Web</span>
+      </div>
+      <div class="toolbar-actions">
+        <button type="button" class="stage-btn" id="quick-add-files">開啟本機 MP3</button>
+        <button type="button" class="stage-btn" id="quick-add-folder">開啟音樂資料夾</button>
+        <button type="button" class="stage-btn stage-lang-btn" id="btn-lang-toggle" title="切換繁體中文／英文介面">中文化</button>
+        <div class="scale-switch" role="group" aria-label="介面縮放">
+          <button type="button" class="scale-btn" data-scale="1">1x</button>
+          <button type="button" class="scale-btn is-active" data-scale="1.45">1.45x</button>
+          <button type="button" class="scale-btn" data-scale="1.8">1.8x</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 拖曳遮罩提示 -->
+    <div class="drop-overlay" id="drop-overlay" aria-hidden="true">
+      <div class="drop-overlay-box">
+        <div class="drop-title">放開滑鼠以載入音訊檔案</div>
+        <div class="drop-sub">支援 MP3 / WAV / OGG / FLAC / M4A 與整個資料夾</div>
+      </div>
+    </div>
+
+    <!-- Winamp 主堆疊外殼（基準寬度 275px，由 CSS scale 放大保持像素級比例） -->
+    <main class="winamp-stack-wrapper" id="winamp-wrapper">
+      <div class="winamp-stack" id="winamp-stack">
+        <!-- ==================== 1. MAIN PLAYER ==================== -->
+        <section class="wa-window wa-main" id="win-main" aria-label="Winamp 主播放器">
+          <div class="wa-titlebar">
+            <span class="wa-title-icon" title="Winamp 選單" aria-hidden="true">⚡</span>
+            <div class="wa-title-bars"></div>
+            <span class="wa-title-text" id="title-main">WINAMP</span>
+            <div class="wa-title-bars"></div>
+            <div class="wa-win-controls">
+              <button type="button" class="wa-mini-btn wa-mini-lang" id="btn-mini-lang" title="切換繁體中文／英文介面" aria-label="切換介面語言">中</button>
+              <button type="button" class="wa-mini-btn" id="btn-shade-main" title="精簡／展開" aria-label="精簡主視窗">_</button>
+              <button type="button" class="wa-mini-btn" id="btn-demo-play" title="播放內建示範音軌" aria-label="播放內建示範音軌">■</button>
+            </div>
+          </div>
+
+          <div class="wa-main-body">
+            <!-- 上半資訊區：左側 LCD + 右側跑馬燈/音訊規格/音量 -->
+            <div class="wa-main-top">
+              <!-- 左側 LCD 框 -->
+              <div class="wa-lcd-box">
+                <div class="wa-clutterbar" aria-hidden="true">
+                  <span>O</span><span>A</span><span>I</span><span>D</span><span>V</span>
+                </div>
+                <div class="wa-lcd-content">
+                  <div class="wa-lcd-time-row">
+                    <div class="wa-status-indicator" id="status-indicator" title="播放狀態">
+                      <span class="status-dots"><i class="dot-red"></i><i class="dot-green"></i></span>
+                      <span class="status-glyph" id="status-glyph">■</span>
+                    </div>
+                    <button type="button" class="wa-time-display" id="time-display" title="點擊切換已播／剩餘時間">
+                      00:00
+                    </button>
+                  </div>
+                  <canvas id="visualizer-canvas" class="wa-visualizer" width="152" height="32" title="點擊切換頻譜／示波器模式"></canvas>
+                </div>
+              </div>
+
+              <!-- 右側資訊與滑桿 -->
+              <div class="wa-main-right">
+                <!-- 跑馬燈 -->
+                <div class="wa-marquee-box" id="marquee-box">
+                  <div class="wa-marquee-track" id="marquee-text">1. Winamp Classic Synth Demo (0:32) *** 拖曳本機 MP3 到此處即可播放 ***</div>
+                </div>
+
+                <!-- kbps / kHz / mono stereo -->
+                <div class="wa-specs-row">
+                  <div class="wa-spec-group">
+                    <span class="wa-spec-num" id="spec-kbps">128</span>
+                    <span class="wa-spec-unit">kbps</span>
+                  </div>
+                  <div class="wa-spec-group">
+                    <span class="wa-spec-num" id="spec-khz">48</span>
+                    <span class="wa-spec-unit">kHz</span>
+                  </div>
+                  <div class="wa-channel-badges">
+                    <span class="wa-ch" id="badge-mono">mono</span>
+                    <span class="wa-ch is-lit" id="badge-stereo">stereo</span>
+                  </div>
+                </div>
+
+                <!-- Volume / Balance / EQ / PL -->
+                <div class="wa-sliders-row">
+                  <div class="wa-hslider-wrap wa-vol-wrap" title="音量">
+                    <div class="wa-vol-track" id="vol-track"></div>
+                    <input type="range" id="volume-slider" class="wa-hslider" min="0" max="100" value="82" aria-label="音量">
+                  </div>
+                  <div class="wa-hslider-wrap wa-bal-wrap" title="左右聲道平衡">
+                    <div class="wa-bal-track"></div>
+                    <input type="range" id="balance-slider" class="wa-hslider" min="-100" max="100" value="0" aria-label="左右聲道平衡">
+                  </div>
+                  <div class="wa-toggle-pair">
+                    <button type="button" class="wa-pill-btn is-on" id="btn-toggle-eq" aria-pressed="true" title="顯示／隱藏等化器">
+                      <span class="wa-led"></span><span class="wa-btn-label" id="lbl-btn-eq">EQ</span>
+                    </button>
+                    <button type="button" class="wa-pill-btn is-on" id="btn-toggle-pl" aria-pressed="true" title="顯示／隱藏播放清單">
+                      <span class="wa-led"></span><span class="wa-btn-label" id="lbl-btn-pl">PL</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 進度條 -->
+            <div class="wa-seek-row">
+              <div class="wa-seek-wrap">
+                <div class="wa-seek-track"></div>
+                <input type="range" id="seek-slider" class="wa-seek-slider" min="0" max="1000" value="0" aria-label="播放進度">
+              </div>
+            </div>
+
+            <!-- 底部傳輸控制列 -->
+            <div class="wa-transport-row">
+              <div class="wa-transport-group">
+                <button type="button" class="wa-ctrl-btn" id="btn-prev" title="上一首 (Z)" aria-label="上一首">
+                  <svg viewBox="0 0 14 10" width="12" height="9" aria-hidden="true"><rect x="1" y="1" width="2" height="8"/><polygon points="8,1 3,5 8,9"/><polygon points="13,1 8,5 13,9"/></svg>
+                </button>
+                <button type="button" class="wa-ctrl-btn" id="btn-play" title="播放 (X)" aria-label="播放">
+                  <svg viewBox="0 0 12 10" width="11" height="9" aria-hidden="true"><polygon points="2,1 11,5 2,9"/></svg>
+                </button>
+                <button type="button" class="wa-ctrl-btn" id="btn-pause" title="暫停 (C)" aria-label="暫停">
+                  <svg viewBox="0 0 12 10" width="11" height="9" aria-hidden="true"><rect x="2" y="1" width="3" height="8"/><rect x="7" y="1" width="3" height="8"/></svg>
+                </button>
+                <button type="button" class="wa-ctrl-btn" id="btn-stop" title="停止 (V)" aria-label="停止">
+                  <svg viewBox="0 0 12 10" width="11" height="9" aria-hidden="true"><rect x="2" y="1" width="8" height="8"/></svg>
+                </button>
+                <button type="button" class="wa-ctrl-btn" id="btn-next" title="下一首 (B)" aria-label="下一首">
+                  <svg viewBox="0 0 14 10" width="12" height="9" aria-hidden="true"><polygon points="1,1 6,5 1,9"/><polygon points="6,1 11,5 6,9"/><rect x="11" y="1" width="2" height="8"/></svg>
+                </button>
+              </div>
+
+              <button type="button" class="wa-ctrl-btn wa-eject-btn" id="btn-eject" title="開啟本機 MP3 檔案 (L)" aria-label="開啟本機 MP3 檔案">
+                <svg viewBox="0 0 12 10" width="11" height="9" aria-hidden="true"><polygon points="6,1 11,6 1,6"/><rect x="1" y="7.5" width="10" height="2"/></svg>
+              </button>
+
+              <div class="wa-mode-group">
+                <button type="button" class="wa-mode-btn" id="btn-shuffle" aria-pressed="false" title="隨機播放 (S)">
+                  <span class="wa-led"></span><span id="lbl-btn-shuffle">SHUFFLE</span>
+                </button>
+                <button type="button" class="wa-mode-btn wa-repeat-btn is-on" id="btn-repeat" aria-pressed="true" title="循環播放 (R)" aria-label="循環播放">
+                  <span class="wa-led"></span>
+                  <svg viewBox="0 0 16 10" width="13" height="9" aria-hidden="true">
+                    <path d="M2 5a3 3 0 0 1 3-3h6v-1.2l3 2.2-3 2.2V4H5a1.5 1.5 0 0 0 0 3h5v1.5H5A3 3 0 0 1 2 5z"/>
+                  </svg>
+                </button>
+              </div>
+
+              <div class="wa-bolt-badge" title="Winamp Classic" aria-hidden="true">
+                <svg viewBox="0 0 18 18" width="16" height="16">
+                  <polygon points="10,1 3,10 8.5,10 6.5,17 15,7.5 9.5,7.5" fill="url(#boltGrad)" stroke="#1e1b2a" stroke-width="1"/>
+                  <defs>
+                    <linearGradient id="boltGrad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#fff4b8"/>
+                      <stop offset="45%" stop-color="#f7b733"/>
+                      <stop offset="100%" stop-color="#c95b12"/>
+                    </linearGradient>
+                  </defs>
+                </svg>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 2. EQUALIZER ==================== -->
+        <section class="wa-window wa-eq" id="win-eq" aria-label="Winamp 等化器">
+          <div class="wa-titlebar">
+            <div class="wa-title-bars"></div>
+            <span class="wa-title-text" id="title-eq">WINAMP EQUALIZER</span>
+            <div class="wa-title-bars"></div>
+            <div class="wa-win-controls">
+              <button type="button" class="wa-mini-btn" id="btn-close-eq" title="隱藏等化器" aria-label="隱藏等化器">×</button>
+            </div>
+          </div>
+
+          <div class="wa-eq-body">
+            <!-- 頂部：ON / AUTO / 頻率曲線 / PRESETS -->
+            <div class="wa-eq-top">
+              <div class="wa-eq-switches">
+                <button type="button" class="wa-eq-btn is-on" id="btn-eq-on" aria-pressed="true">
+                  <span class="wa-led"></span><span id="lbl-eq-on">ON</span>
+                </button>
+                <button type="button" class="wa-eq-btn" id="btn-eq-auto" aria-pressed="false">
+                  <span class="wa-led"></span><span id="lbl-eq-auto">AUTO</span>
+                </button>
+              </div>
+
+              <div class="wa-eq-graph-box">
+                <canvas id="eq-graph-canvas" width="224" height="38" aria-label="等化器頻率響應曲線"></canvas>
+              </div>
+
+              <div class="wa-menu-anchor">
+                <button type="button" class="wa-eq-preset-btn" id="presets-trigger"
+                  aria-haspopup="menu" aria-expanded="false"
+                  commandfor="presets-menu" command="toggle-popover">
+                  PRESETS
+                </button>
+                <div id="presets-menu" class="wa-popover-menu" popover="auto">
+                  <div focusgroup="menu nomemory" aria-labelledby="presets-trigger">
+                    <button type="button" data-preset="flat">Flat（平坦 0dB）</button>
+                    <button type="button" data-preset="rock">Rock（搖滾）</button>
+                    <button type="button" data-preset="pop">Pop（流行）</button>
+                    <button type="button" data-preset="classic">Classic（古典）</button>
+                    <button type="button" data-preset="bass">Full Bass（重低音）</button>
+                    <button type="button" data-preset="treble">Full Treble（高音強化）</button>
+                    <button type="button" data-preset="electronic">Techno / Electronic</button>
+                    <button type="button" data-preset="vocal">Vocal（人聲清晰）</button>
+                    <hr aria-hidden="true">
+                    <button type="button" data-preset="reset">重設全部為 0 dB</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 滑桿區：PREAMP + 刻度 + 10 段頻率 -->
+            <div class="wa-eq-sliders">
+              <div class="wa-eq-col wa-eq-preamp-col">
+                <div class="wa-vslider-shell">
+                  <div class="wa-vslider-meter" id="meter-preamp"></div>
+                  <input type="range" class="wa-vslider" id="eq-preamp" min="-12" max="12" step="0.5" value="0" aria-label="Preamp 前級增益">
+                </div>
+                <span class="wa-eq-label" id="lbl-preamp">PREAMP</span>
+              </div>
+
+              <div class="wa-eq-scale" aria-hidden="true">
+                <span>+12 db</span>
+                <span>• 0 db</span>
+                <span>-12 db</span>
+              </div>
+
+              <div class="wa-eq-bands" id="eq-bands-container">
+                <!-- 由 JS 產生 10 段頻率滑桿：70, 180, 320, 600, 1K, 3K, 6K, 12K, 14K, 16K -->
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 3. PLAYLIST ==================== -->
+        <section class="wa-window wa-playlist" id="win-pl" aria-label="Winamp 播放清單">
+          <div class="wa-titlebar">
+            <div class="wa-title-bars"></div>
+            <span class="wa-title-text" id="title-pl">WINAMP PLAYLIST</span>
+            <div class="wa-title-bars"></div>
+            <div class="wa-win-controls">
+              <button type="button" class="wa-mini-btn" id="btn-close-pl" title="隱藏播放清單" aria-label="隱藏播放清單">×</button>
+            </div>
+          </div>
+
+          <div class="wa-pl-body">
+            <div class="wa-pl-list-frame">
+              <ul class="wa-pl-list" id="playlist-el" role="listbox" aria-label="曲目列表">
+                <!-- 動態填入曲目 -->
+              </ul>
+            </div>
+
+            <div class="wa-pl-footer">
+              <div class="wa-pl-btn-group">
+                <!-- ADD 選單 -->
+                <button type="button" class="wa-pl-btn" id="add-trigger"
+                  aria-haspopup="menu" aria-expanded="false"
+                  commandfor="add-menu" command="toggle-popover">ADD</button>
+                <div id="add-menu" class="wa-popover-menu" popover="auto">
+                  <div focusgroup="menu nomemory" aria-labelledby="add-trigger">
+                    <button type="button" data-action="add-files">加入本機 MP3 檔案…</button>
+                    <button type="button" data-action="add-folder">加入本機音樂資料夾…</button>
+                    <hr aria-hidden="true">
+                    <button type="button" data-action="load-iis">載入伺服器歌單 (music/playlist.json)</button>
+                    <button type="button" data-action="add-demo">加入內建示範音軌</button>
+                  </div>
+                </div>
+
+                <!-- REM 選單 -->
+                <button type="button" class="wa-pl-btn" id="rem-trigger"
+                  aria-haspopup="menu" aria-expanded="false"
+                  commandfor="rem-menu" command="toggle-popover">REM</button>
+                <div id="rem-menu" class="wa-popover-menu" popover="auto">
+                  <div focusgroup="menu nomemory" aria-labelledby="rem-trigger">
+                    <button type="button" data-action="rem-selected">移除已選取曲目</button>
+                    <button type="button" data-action="rem-crop">只保留已選取曲目</button>
+                    <hr aria-hidden="true">
+                    <button type="button" data-action="rem-all">清空整個播放清單</button>
+                  </div>
+                </div>
+
+                <!-- SEL 選單 -->
+                <button type="button" class="wa-pl-btn" id="sel-trigger"
+                  aria-haspopup="menu" aria-expanded="false"
+                  commandfor="sel-menu" command="toggle-popover">SEL</button>
+                <div id="sel-menu" class="wa-popover-menu" popover="auto">
+                  <div focusgroup="menu nomemory" aria-labelledby="sel-trigger">
+                    <button type="button" data-action="sel-all">全部選取</button>
+                    <button type="button" data-action="sel-none">取消選取</button>
+                    <button type="button" data-action="sel-invert">反向選取</button>
+                  </div>
+                </div>
+
+                <!-- MISC 選單 -->
+                <button type="button" class="wa-pl-btn" id="misc-trigger"
+                  aria-haspopup="menu" aria-expanded="false"
+                  commandfor="misc-menu" command="toggle-popover">MISC</button>
+                <div id="misc-menu" class="wa-popover-menu" popover="auto">
+                  <div focusgroup="menu nomemory" aria-labelledby="misc-trigger">
+                    <button type="button" data-action="sort-title">依名稱排序 (A → Z)</button>
+                    <button type="button" data-action="sort-reverse">反轉播放清單順序</button>
+                    <button type="button" data-action="sort-shuffle">隨機打亂清單</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 中央總時長與迷你控制列 -->
+              <div class="wa-pl-center">
+                <div class="wa-pl-total" id="pl-total-time">0:00/0:00</div>
+                <div class="wa-pl-mini-bar">
+                  <div class="wa-pl-mini-controls">
+                    <button type="button" data-mini="prev" title="上一首">⏮</button>
+                    <button type="button" data-mini="play" title="播放">▶</button>
+                    <button type="button" data-mini="pause" title="暫停">⏸</button>
+                    <button type="button" data-mini="stop" title="停止">⏹</button>
+                    <button type="button" data-mini="next" title="下一首">⏭</button>
+                    <button type="button" data-mini="eject" title="開啟檔案">⏏</button>
+                  </div>
+                  <span class="wa-pl-mini-time" id="pl-mini-time">00:00</span>
+                </div>
+              </div>
+
+              <!-- LIST OPTS -->
+              <button type="button" class="wa-pl-btn wa-list-opts-btn" id="opts-trigger"
+                aria-haspopup="menu" aria-expanded="false"
+                commandfor="opts-menu" command="toggle-popover">LIST<br>OPTS</button>
+              <div id="opts-menu" class="wa-popover-menu" popover="auto">
+                <div focusgroup="menu nomemory" aria-labelledby="opts-trigger">
+                  <button type="button" data-action="export-m3u">匯出 M3U 播放清單</button>
+                  <button type="button" data-action="reset-demo">恢復預設展示清單</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="stage-hint">
+      提示：可直接將電腦中的 <strong>MP3 檔案或整個資料夾</strong> 拖曳進視窗播放；快捷鍵 <code>Z</code> 上一首、<code>X</code> 播放、<code>C</code> 暫停、<code>V</code> 停止、<code>B</code> 下一首、<code>Space</code> 播放/暫停。
+    </footer>
+  </div>
+
+  <!-- 隱藏的檔案與資料夾選擇器 -->
+  <input type="file" id="file-input" accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a" multiple hidden>
+  <input type="file" id="folder-input" webkitdirectory directory multiple hidden>
+
+  <!-- 實際播放音訊的 Audio 元素 -->
+  <audio id="audio-el" crossorigin="anonymous" preload="metadata"></audio>
+
+  <script src="app.js"></script>
+</body>
+</html>

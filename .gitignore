@@ -1,0 +1,25 @@
+# 參考原圖不推上公開儲存庫
+WinAmp_5.9.2,_Windows_10.png
+
+# Python 與 PyInstaller 產物
+__pycache__/
+*.py[cod]
+*$py.class
+desktop/build/
+desktop/dist/
+desktop/*.spec
+.venv/
+venv/
+
+# 本機測試用音訊檔案（若要部署 IIS 歌單可自行取消忽略）
+web/music/*.mp3
+web/music/*.wav
+web/music/*.flac
+web/music/*.ogg
+web/music/*.m4a
+
+# 系統與編輯器暫存檔
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
